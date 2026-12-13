@@ -22,27 +22,10 @@ public partial class MainWindow : Window
         _view.Filter = FilterGroup;
         CacheGrid.ItemsSource = _view;
 
-        _targetFolder = DetectInitialFolder();
+        _targetFolder = ShaderCacheService.DetectCacheFolder();
         FolderTextBox.Text = _targetFolder;
 
         Loaded += async (_, _) => await LoadCacheAsync();
-    }
-
-    private static string DetectInitialFolder()
-    {
-        var baseDir = AppContext.BaseDirectory;
-        if (Directory.Exists(Path.Combine(baseDir, "DXCache")))
-            return ShaderCacheService.ResolveTargetFolder(baseDir);
-
-        const string defaultPath = @"F:\NVIDIAShaderCache";
-        if (Directory.Exists(defaultPath))
-            return ShaderCacheService.ResolveTargetFolder(defaultPath);
-
-        var localNv = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "NVIDIA",
-            "DXCache");
-        return Directory.Exists(localNv) ? localNv : defaultPath;
     }
 
     private bool FilterGroup(object obj)
@@ -136,8 +119,10 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "Выберите папку с кэшем шейдеров (например, F:\\NVIDIAShaderCache)",
-            InitialDirectory = Directory.Exists(_targetFolder) ? _targetFolder : @"F:\"
+            Title = "Выберите папку с кэшем шейдеров",
+            InitialDirectory = Directory.Exists(_targetFolder)
+                ? _targetFolder
+                : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
         };
 
         if (dialog.ShowDialog() == true)

@@ -75,7 +75,57 @@ public static partial class ShaderCacheService
             return string.Empty;
 
         var dxSub = Path.Combine(folder, "DXCache");
-        return Directory.Exists(dxSub) ? dxSub : folder;
+        var candidate = Directory.Exists(dxSub) ? dxSub : folder;
+        return ResolveReparseTarget(candidate);
+    }
+
+    public static string DetectCacheFolder()
+    {
+        var baseDx = Path.Combine(AppContext.BaseDirectory, "DXCache");
+        if (Directory.Exists(baseDx))
+            return ResolveReparseTarget(baseDx);
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var candidates = new List<string>
+        {
+            Path.Combine(localAppData, "NVIDIA", "DXCache"),
+            Path.Combine(localAppData + "Low", "NVIDIA", "PerDriverVersion", "DXCache")
+        };
+
+        foreach (var envName in new[] { "__GL_SHADER_DISK_CACHE_PATH", "NV_CACHE_PATH" })
+        {
+            var envVal = Environment.GetEnvironmentVariable(envName);
+            if (!string.IsNullOrWhiteSpace(envVal))
+            {
+                candidates.Add(Path.Combine(envVal, "DXCache"));
+                candidates.Add(envVal);
+            }
+        }
+
+        foreach (var path in candidates)
+        {
+            if (Directory.Exists(path))
+                return ResolveReparseTarget(path);
+        }
+
+        return Path.Combine(localAppData, "NVIDIA", "DXCache");
+    }
+
+    private static string ResolveReparseTarget(string path)
+    {
+        try
+        {
+            var info = new DirectoryInfo(path);
+            var target = info.ResolveLinkTarget(returnFinalTarget: true);
+            if (target is not null && target.Exists)
+                return target.FullName;
+        }
+        catch
+        {
+            // Ignore reparse-point resolution errors and keep original path.
+        }
+
+        return path;
     }
 
     public static Task<List<AppCacheGroup>> ScanAsync(string targetFolder, CancellationToken ct = default)

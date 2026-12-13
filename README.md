@@ -14,3 +14,7 @@
 ```powershell
 dotnet build -c Release
 ```
+
+---
+
+Создано с помощью Google Gemini.
